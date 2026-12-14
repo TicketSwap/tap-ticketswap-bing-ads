@@ -5,12 +5,13 @@ the [Meltano Singer SDK](https://sdk.meltano.com).
 
 It is a slimmed-down replacement for the legacy
 [`tap-bing-ads`](https://github.com/TicketSwap/tap-bing-ads) and only extracts
-the two streams consumed by the `microsoft_ads` dbt models:
+the streams consumed by the `microsoft_ads` dbt models:
 
 | Stream | Source service | Replication |
 |---|---|---|
 | `campaigns` | Campaign Management | Full table |
 | `campaign_performance_report` | Reporting (daily) | Incremental on `TimePeriod` |
+| `ad_performance_report` | Reporting (daily, per ad with its ad group) | Incremental on `TimePeriod` |
 
 Field names are emitted in the API's PascalCase form so that, once lower-cased
 by the loader, the warehouse columns are identical to the previous tap — no dbt

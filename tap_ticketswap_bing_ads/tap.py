@@ -100,6 +100,7 @@ class TapBingAds(Tap):
         return [
             streams.CampaignsStream(self),
             streams.CampaignPerformanceReportStream(self),
+            streams.AdPerformanceReportStream(self),
         ]
 
 

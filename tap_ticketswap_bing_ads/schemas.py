@@ -31,3 +31,21 @@ CAMPAIGN_PERFORMANCE_REPORT = th.PropertiesList(
     th.Property("AverageCpm", th.NumberType, description="Average cost per thousand impressions."),
     th.Property("Spend", th.NumberType, description="Amount spent."),
 ).to_dict()
+
+AD_PERFORMANCE_REPORT = th.PropertiesList(
+    th.Property("TimePeriod", th.DateType, description="Day the metrics apply to."),
+    th.Property("CampaignId", th.StringType, description="Campaign identifier."),
+    th.Property("AdGroupId", th.StringType, description="Ad group identifier."),
+    th.Property("AdGroupName", th.StringType, description="Ad group name."),
+    th.Property("AdId", th.StringType, description="Ad identifier."),
+    th.Property("AdTitle", th.StringType, description="Ad title."),
+    th.Property("AdType", th.StringType, description="Ad type, e.g. Responsive search ad."),
+    th.Property("DeviceType", th.StringType, description="Device the metrics were served on."),
+    th.Property("Network", th.StringType, description="Ad network the metrics were served on."),
+    th.Property("Impressions", th.IntegerType, description="Number of impressions."),
+    th.Property("Clicks", th.IntegerType, description="Number of clicks."),
+    th.Property("Ctr", th.NumberType, description="Click-through rate (percent)."),
+    th.Property("AverageCpc", th.NumberType, description="Average cost per click."),
+    th.Property("AverageCpm", th.NumberType, description="Average cost per thousand impressions."),
+    th.Property("Spend", th.NumberType, description="Amount spent."),
+).to_dict()

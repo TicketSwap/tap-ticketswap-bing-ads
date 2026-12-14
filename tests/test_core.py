@@ -6,7 +6,7 @@ Bing Ads API, so they run in CI without credentials.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from tap_ticketswap_bing_ads.streams import _months_ago, _parse_datetime
 from tap_ticketswap_bing_ads.tap import TapBingAds
@@ -27,9 +27,9 @@ def _tap() -> TapBingAds:
 
 
 def test_discovers_expected_streams() -> None:
-    """The tap exposes exactly the two streams consumed by dbt."""
+    """The tap exposes exactly the streams consumed by dbt."""
     names = {stream.name for stream in _tap().discover_streams()}
-    assert names == {"campaigns", "campaign_performance_report"}
+    assert names == {"campaigns", "campaign_performance_report", "ad_performance_report"}
 
 
 def test_stream_replication() -> None:
@@ -114,3 +114,27 @@ def test_parse_datetime_handles_bookmarks() -> None:
     assert _parse_datetime("2023-01-01T00:00:00Z") == datetime(2023, 1, 1, tzinfo=timezone.utc)
     # A stored TimePeriod bookmark is a bare date; it must become UTC-aware.
     assert _parse_datetime("2024-05-01") == datetime(2024, 5, 1, tzinfo=timezone.utc)
+
+
+def test_ad_report_columns_match_schema() -> None:
+    """Every requested ad report column is declared, and its grain is the primary key."""
+    streams = {stream.name: stream for stream in _tap().discover_streams()}
+    stream = streams["ad_performance_report"]
+    assert set(stream.report_columns) == set(stream.schema["properties"])
+    assert set(stream.primary_keys) <= set(stream.report_columns)
+    assert stream.replication_key == "TimePeriod"
+
+
+def test_date_range_never_starts_before_start_date() -> None:
+    """The conversion window re-syncs recent days but never reaches before start_date."""
+    start_date = datetime.now(tz=timezone.utc).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    ) - timedelta(days=60)
+    config = {**SAMPLE_CONFIG, "start_date": start_date.isoformat()}
+    stream = TapBingAds(config=config, validate_config=False).discover_streams()[-1]
+    for bookmark in (None, (start_date + timedelta(days=5)).date().isoformat()):
+        stream.get_starting_replication_key_value = lambda _context, b=bookmark: b  # type: ignore[method-assign]
+        assert stream._date_range(None)[0] == start_date  # noqa: SLF001
+    late = (start_date + timedelta(days=50)).date().isoformat()
+    stream.get_starting_replication_key_value = lambda _context: late  # type: ignore[method-assign]
+    assert stream._date_range(None)[0] == start_date + timedelta(days=20)  # noqa: SLF001

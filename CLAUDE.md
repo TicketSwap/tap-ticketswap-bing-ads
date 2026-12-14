@@ -18,12 +18,13 @@ Guidance for AI agents and developers working on this Singer tap.
 |---|---|---|---|
 | `campaigns` | `CampaignManagementService.GetCampaignsByAccountId` | — (full table) | `stg_microsoft_ads__campaigns` |
 | `campaign_performance_report` | `ReportingService` → `CampaignPerformanceReportRequest` (Daily) | `TimePeriod` | `stg_microsoft_ads__campaign_performance` |
+| `ad_performance_report` | `ReportingService` → `AdPerformanceReportRequest` (Daily) | `TimePeriod` | — (ad group and ad reporting) |
 
 **Do not rename streams or fields.** Stream names must match the dbt
 `source('microsoft_ads', ...)` table names, and fields are emitted in PascalCase
 so the loader's lower-casing reproduces the existing warehouse columns. Adding a
-column means: (1) add it to `schemas.py`, and (2) for the report, add it to
-`CampaignPerformanceReportStream.report_columns`.
+column means: (1) add it to `schemas.py`, and (2) for a report, add it to its stream's
+`report_columns`.
 
 ## Layout
 
@@ -31,7 +32,7 @@ column means: (1) add it to `schemas.py`, and (2) for the report, add it to
 tap_ticketswap_bing_ads/
 ├── tap.py       # TapBingAds: config schema + discover_streams
 ├── client.py    # BingAdsStream base: OAuth, AuthorizationData, ServiceClient, post_process
-├── streams.py   # CampaignsStream, CampaignPerformanceReportStream
+├── streams.py   # CampaignsStream, CampaignPerformanceReportStream, AdPerformanceReportStream
 └── schemas.py   # PropertiesList schemas (dbt-used columns only)
 ```
 
