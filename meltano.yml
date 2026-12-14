@@ -78,6 +78,7 @@ plugins:
     select:
     - "campaigns.*"
     - "campaign_performance_report.*"
+    - "ad_performance_report.*"
 
   loaders:
   - name: target-jsonl

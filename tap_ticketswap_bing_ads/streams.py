@@ -90,6 +90,11 @@ class CampaignPerformanceReportStream(BingAdsStream):
     is_sorted = False
     schema = schemas.CAMPAIGN_PERFORMANCE_REPORT
 
+    #: Reporting API report type: ``<report_type>ReportRequest`` is the request.
+    report_type = "CampaignPerformance"
+    #: Report scope type matching the report request.
+    report_scope = "AccountThroughCampaignReportScope"
+
     #: Report columns to request, in output order.
     report_columns: ClassVar[tuple[str, ...]] = (
         "TimePeriod",
@@ -132,13 +137,12 @@ class CampaignPerformanceReportStream(BingAdsStream):
         # TimePeriod is a date (not date-time), so we read the bookmark directly
         # rather than via get_starting_timestamp(), which requires a timestamp key.
         bookmark = self.get_starting_replication_key_value(context)
-        start = (
-            _parse_datetime(bookmark) if bookmark else _parse_datetime(self.config["start_date"])
-        )
+        start_date = _parse_datetime(self.config["start_date"])
+        start = _parse_datetime(bookmark) if bookmark else start_date
         start = start - timedelta(days=conversion_window)
         now = datetime.now(tz=timezone.utc)
-        # Clamp to the 36-month retention window; older data is unavailable.
-        start = max(start, _months_ago(now, REPORT_RETENTION_MONTHS))
+        # Never before start_date, nor the 36-month retention window.
+        start = max(start, start_date, _months_ago(now, REPORT_RETENTION_MONTHS))
         # Report through yesterday; today's data is incomplete.
         end = now - timedelta(days=1)
         return min(start, end), end
@@ -188,22 +192,24 @@ class CampaignPerformanceReportStream(BingAdsStream):
                     yield {column: row.get(column) for column in self.report_columns}
 
     def _build_report_request(self, account_id: str, start: datetime, end: datetime) -> Any:
-        """Build a ``CampaignPerformanceReportRequest`` for the given window."""
+        """Build the ``<report_type>ReportRequest`` for the given window."""
         client = self.service_client(account_id)
-        report_request = client.factory.create("CampaignPerformanceReportRequest")
+        report_request = client.factory.create(f"{self.report_type}ReportRequest")
         report_request.Aggregation = "Daily"
         report_request.Format = "Csv"
         report_request.ReturnOnlyCompleteData = False
         report_request.ExcludeReportHeader = True
         report_request.ExcludeReportFooter = True
 
-        scope = client.factory.create("AccountThroughCampaignReportScope")
+        scope = client.factory.create(self.report_scope)
         scope.AccountIds = {"long": [account_id]}
         scope.Campaigns = None
+        if hasattr(scope, "AdGroups"):
+            scope.AdGroups = None
         report_request.Scope = scope
 
-        columns = client.factory.create("ArrayOfCampaignPerformanceReportColumn")
-        columns.CampaignPerformanceReportColumn.append(list(self.report_columns))
+        columns = client.factory.create(f"ArrayOf{self.report_type}ReportColumn")
+        getattr(columns, f"{self.report_type}ReportColumn").append(list(self.report_columns))
         report_request.Columns = columns
 
         report_request.Time = self._build_report_time(client, start, end)
@@ -224,3 +230,39 @@ class CampaignPerformanceReportStream(BingAdsStream):
         report_time.CustomDateRangeStart = start_date
         report_time.CustomDateRangeEnd = end_date
         return report_time
+
+
+class AdPerformanceReportStream(CampaignPerformanceReportStream):
+    """Daily ad performance metrics with their ad group (incremental on ``TimePeriod``).
+
+    Performance Max campaigns have no ads, so their spend only shows in the campaign report.
+    """
+
+    name = "ad_performance_report"
+    primary_keys: ClassVar[tuple[str, ...]] = (
+        "TimePeriod",
+        "AdGroupId",
+        "AdId",
+        "DeviceType",
+        "Network",
+    )
+    schema = schemas.AD_PERFORMANCE_REPORT
+    report_type = "AdPerformance"
+    report_scope = "AccountThroughAdGroupReportScope"
+    report_columns: ClassVar[tuple[str, ...]] = (
+        "TimePeriod",
+        "CampaignId",
+        "AdGroupId",
+        "AdGroupName",
+        "AdId",
+        "AdTitle",
+        "AdType",
+        "DeviceType",
+        "Network",
+        "Impressions",
+        "Clicks",
+        "Ctr",
+        "AverageCpc",
+        "AverageCpm",
+        "Spend",
+    )
